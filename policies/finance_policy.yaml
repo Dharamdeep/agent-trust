@@ -1,0 +1,12 @@
+policy_id: FIN-001
+
+policy_name: Finance Payment Governance
+
+version: "1.0"
+
+currency: INR
+
+payment:
+  minimum_amount: 1
+  approval_threshold: 200000
+  maximum_amount: 500000
