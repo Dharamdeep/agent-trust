@@ -8,5 +8,5 @@ currency: INR
 
 payment:
   minimum_amount: 1
-  approval_threshold: 200000
+  approval_threshold: 100000
   maximum_amount: 500000
