@@ -1,6 +1,32 @@
-.venv/
+# Python temporary files
 __pycache__/
+*.py[cod]
+
+# Virtual environment
+.venv/
+venv/
+
+# Environment variables and secrets
 .env
+.env.*
+
+# Testing and coverage reports
 .pytest_cache/
 .coverage
+.coverage.*
 htmlcov/
+
+# Local database files
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# macOS system files
+.DS_Store
+
+# Build files
+build/
+dist/
+*.egg-info/
