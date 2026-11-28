@@ -1,7 +1,7 @@
 import pandas as pd
 import streamlit as st
 
-from api_client import (
+from dashboard.api_client import (
     APIError,
     get_health,
     get_audit_logs,
@@ -9,6 +9,20 @@ from api_client import (
     evaluate_request,
     review_request
 )
+
+from dashboard.analytics import (
+    calculate_metrics,
+    calculate_agent_activity,
+    filter_audit_logs
+)
+
+from dashboard.charts import (
+    decision_donut,
+    agent_activity_chart,
+    governance_timeline
+)
+
+
 
 
 # -----------------------------------
@@ -66,7 +80,7 @@ except APIError as error:
 
     st.stop()
 
-st.sidebar.caption("AgentTrust Dashboard v0.4.0")
+st.sidebar.caption("AgentTrust Dashboard v0.5.0")
 
 st.sidebar.caption(
     "Local development prototype"
@@ -82,94 +96,155 @@ if st.sidebar.button("Refresh data"):
 
 def show_overview():
 
-    st.title("Governance Overview")
+    st.title("Governance Intelligence")
 
     st.caption(
-        "Monitor AI agent decisions and approval activity."
+        "Monitor autonomous agent activity, "
+        "policy decisions and human oversight."
     )
 
     logs = get_audit_logs()
     approvals = get_approvals()
 
-    total = len(logs)
-
-    allowed = sum(
-        log["decision"] == "ALLOW"
-        for log in logs
+    metrics = calculate_metrics(
+        logs,
+        approvals
     )
 
-    denied = sum(
-        log["decision"] == "DENY"
-        for log in logs
-    )
-
-    review_required = sum(
-        log["decision"] == "APPROVAL_REQUIRED"
-        for log in logs
-    )
-
-    pending = sum(
-        item["status"] == "PENDING"
-        for item in approvals
+    activity = calculate_agent_activity(
+        logs
     )
 
     st.caption(
-        "Decision metrics cover the latest 1,000 audit records."
+        "Decision metrics cover the latest "
+        "1,000 audit records."
     )
 
     c1, c2, c3, c4 = st.columns(4)
 
-    c1.metric("Total Requests", total)
-    c2.metric("Allowed", allowed)
-    c3.metric("Approval Required", review_required)
-    c4.metric("Denied", denied)
+    c1.metric(
+        "Total Requests",
+        metrics["total"]
+    )
+
+    c2.metric(
+        "Allowed",
+        metrics["allowed"]
+    )
+
+    c3.metric(
+        "Approval Required",
+        metrics["approval_required"]
+    )
+
+    c4.metric(
+        "Denied",
+        metrics["denied"]
+    )
 
     st.divider()
 
-    st.metric("Pending Human Approvals", pending)
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "Allow Rate",
+        f"{metrics['allow_rate']}%"
+    )
+
+    c2.metric(
+        "Denial Rate",
+        f"{metrics['deny_rate']}%"
+    )
+
+    c3.metric(
+        "Pending Human Approvals",
+        metrics["pending"]
+    )
+
+    if metrics["pending"] > 0:
+
+        st.warning(
+            f"{metrics['pending']} requests "
+            "are awaiting human review."
+        )
+
+    st.divider()
 
     left, right = st.columns(2)
 
     with left:
 
-        st.subheader("Decision Distribution")
-
-        decision_data = pd.DataFrame({
-            "Decision": [
-                "ALLOW",
-                "APPROVAL_REQUIRED",
-                "DENY"
-            ],
-            "Count": [
-                allowed,
-                review_required,
-                denied
-            ]
-        })
-
-        st.bar_chart(
-            decision_data.set_index("Decision")
+        st.subheader(
+            "Decision Distribution"
         )
-
-    with right:
-
-        st.subheader("Requests by Agent")
 
         if logs:
 
-            df = pd.DataFrame(logs)
-
-            agent_counts = (
-                df["agent_id"]
-                .value_counts()
-                .rename("Requests")
+            st.plotly_chart(
+                decision_donut(metrics),
+                theme=None
             )
-
-            st.bar_chart(agent_counts)
 
         else:
 
-            st.info("No agent activity recorded.")
+            st.info(
+                "No governance decisions yet."
+            )
+
+    with right:
+
+        st.subheader(
+            "Agent Activity"
+        )
+
+        if activity:
+
+            st.plotly_chart(
+                agent_activity_chart(activity),
+                theme=None
+            )
+
+        else:
+
+            st.info(
+                "No agent activity yet."
+            )
+
+    st.divider()
+
+    st.subheader("Governance Timeline")
+
+    if logs:
+
+        st.plotly_chart(
+            governance_timeline(logs),
+            theme=None
+        )
+
+    else:
+
+        st.info("No historical activity.")
+
+    st.divider()
+
+    st.subheader("Human Oversight")
+
+    c1, c2, c3 = st.columns(3)
+
+    c1.metric(
+        "Pending",
+        metrics["pending"]
+    )
+
+    c2.metric(
+        "Approved",
+        metrics["approved"]
+    )
+
+    c3.metric(
+        "Rejected",
+        metrics["rejected"]
+    )
 
     st.divider()
 
@@ -179,26 +254,46 @@ def show_overview():
 
         df = pd.DataFrame(logs)
 
+        def color_decision(value):
+
+            colors = {
+                "ALLOW": "#22C55E",
+                "DENY": "#EF4444",
+                "APPROVAL_REQUIRED": "#F59E0B"
+            }
+
+            color = colors.get(
+                value,
+                "#E2E8F0"
+            )
+
+            return f"color: {color}; font-weight: bold"
+
+        recent = df[
+            [
+                "id",
+                "timestamp",
+                "agent_id",
+                "action",
+                "amount",
+                "decision",
+                "reason"
+            ]
+        ].head(10)
+
         st.dataframe(
-            df[
-                [
-                    "id",
-                    "timestamp",
-                    "agent_id",
-                    "action",
-                    "amount",
-                    "decision",
-                    "reason"
-                ]
-            ].head(10),
+            recent.style.map(
+                color_decision,
+                subset=["decision"]
+            ),
             hide_index=True
         )
 
     else:
 
-        st.info("No audit records available.")
-
-
+        st.info(
+            "No audit records available."
+        )
 # -----------------------------------
 # PAGE 2: Policy Playground
 # -----------------------------------
@@ -496,17 +591,16 @@ def show_audit():
         ]
     )
 
-    if selected_agent != "All":
+    filtered_logs = filter_audit_logs(
+        logs,
+        agent=selected_agent,
+        decision=selected_decision
+    )
 
-        df = df[
-            df["agent_id"] == selected_agent
-        ]
-
-    if selected_decision != "All":
-
-        df = df[
-            df["decision"] == selected_decision
-        ]
+    df = pd.DataFrame(
+        filtered_logs,
+        columns=df.columns
+    )
 
     st.metric("Matching Records", len(df))
 
