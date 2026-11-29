@@ -12,14 +12,19 @@ class APIError(Exception):
     pass
 
 
-def api_request(method, endpoint, **kwargs):
+def api_request(
+    method,
+    endpoint,
+    timeout=10,
+    **kwargs
+):
 
     try:
 
         response = requests.request(
             method,
             f"{BASE_URL}{endpoint}",
-            timeout=10,
+            timeout=timeout,
             **kwargs
         )
 
@@ -106,5 +111,15 @@ def review_request(
             "decision": decision,
             "reviewer": reviewer,
             "comments": comments
+        }
+    )
+def evaluate_ai_request(prompt):
+
+    return api_request(
+        "POST",
+        "/ai/evaluate",
+        timeout=(10, 210),
+        json={
+            "prompt": prompt
         }
     )

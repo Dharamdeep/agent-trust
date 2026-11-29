@@ -20,6 +20,7 @@ class GovernanceRequest(BaseModel):
 class GovernanceResponse(BaseModel):
 
     audit_id: int
+    approval_id: int | None = None
     agent_id: str
     action: str
 

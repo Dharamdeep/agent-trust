@@ -14,7 +14,8 @@ def log_decision(
     decision,
     reason,
     policy_id,
-    policy_version
+    policy_version,
+    return_approval_id=False
 ):
 
     initialize_database()
@@ -28,6 +29,8 @@ def log_decision(
         if amount is not None
         else None
     )
+
+    approval_id = None
 
     with closing(get_connection()) as connection:
 
@@ -65,7 +68,7 @@ def log_decision(
 
             if decision == "APPROVAL_REQUIRED":
 
-                connection.execute(
+                approval_cursor = connection.execute(
                     """
                     INSERT INTO approval_requests (
                         audit_id,
@@ -80,6 +83,16 @@ def log_decision(
                         timestamp
                     )
                 )
+
+                approval_id = approval_cursor.lastrowid
+
+    # Return both IDs when requested
+
+    if return_approval_id:
+
+        return audit_id, approval_id
+
+    # Preserve compatibility with existing callers
 
     return audit_id
 

@@ -1,6 +1,7 @@
 import sqlite3
 
 from typing import Literal
+from src.api.ai_routes import build_ai_router
 
 from fastapi import (
     FastAPI,
@@ -41,7 +42,7 @@ app = FastAPI(
         "Policy enforcement, audit logging "
         "and human approval workflows."
     ),
-    version="0.3.0"
+    version="0.6.0"
 )
 
 
@@ -50,7 +51,7 @@ def root():
 
     return {
         "service": "AgentTrust",
-        "version": "0.3.0",
+        "version": "0.6.0",
         "status": "running"
     }
 
@@ -77,14 +78,15 @@ def evaluate(request: GovernanceRequest):
 
     try:
 
-        audit_id = log_decision(
+        audit_id, approval_id = log_decision(
             agent_id=request.agent_id,
             action=request.action,
             amount=request.amount,
             decision=decision,
             reason=reason,
             policy_id=FINANCE_POLICY["policy_id"],
-            policy_version=FINANCE_POLICY["version"]
+            policy_version=FINANCE_POLICY["version"],
+            return_approval_id=True
         )
 
     except (sqlite3.Error, OSError):
@@ -96,6 +98,7 @@ def evaluate(request: GovernanceRequest):
 
     return GovernanceResponse(
         audit_id=audit_id,
+        approval_id=approval_id,
         agent_id=request.agent_id,
         action=request.action,
         decision=decision,
@@ -189,3 +192,11 @@ def review(
             status_code=503,
             detail="Approval storage unavailable"
         )
+
+
+app.include_router(
+    build_ai_router(
+        evaluate,
+        GovernanceRequest
+    )
+)

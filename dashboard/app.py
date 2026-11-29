@@ -1,6 +1,8 @@
 import pandas as pd
 import streamlit as st
 
+from dashboard.ai_playground import show_ai_playground
+
 from dashboard.api_client import (
     APIError,
     get_health,
@@ -52,6 +54,7 @@ page = st.sidebar.radio(
     [
         "Overview",
         "Policy Playground",
+        "AI Agent Playground",
         "Approval Centre",
         "Audit Explorer"
     ]
@@ -80,7 +83,7 @@ except APIError as error:
 
     st.stop()
 
-st.sidebar.caption("AgentTrust Dashboard v0.5.0")
+st.sidebar.caption("AgentTrust Dashboard v0.6.0")
 
 st.sidebar.caption(
     "Local development prototype"
@@ -376,7 +379,35 @@ def show_playground():
 
         st.write("Reason:", result["reason"])
 
-        st.write("Audit ID:", result["audit_id"])
+        st.subheader("Governance Traceability")
+
+        audit_id = result.get("audit_id")
+        approval_id = result.get("approval_id")
+
+        c1, c2 = st.columns(2)
+
+        c1.metric(
+            "Audit ID",
+            f"#{audit_id}" if audit_id is not None else "N/A"
+        )
+
+        c2.metric(
+            "Approval ID",
+            f"#{approval_id}" if approval_id is not None else "N/A"
+        )
+
+        if decision == "APPROVAL_REQUIRED":
+
+            if approval_id is not None:
+
+                st.info(
+                    f"Open Approval Centre and locate "
+                    f"Approval ID #{approval_id}."
+                )
+
+            else:
+
+                st.warning("Approval ID was not returned by the backend.")
 
         with st.expander("View API response"):
 
@@ -443,6 +474,7 @@ def show_approvals():
 
         with st.expander(
             f"Approval #{approval_id} | "
+            f"Audit #{item['audit_id']} | "
             f"{item['agent_id']}",
             expanded=True
         ):
@@ -634,6 +666,10 @@ try:
     elif page == "Policy Playground":
 
         show_playground()
+
+    elif page == "AI Agent Playground":
+
+        show_ai_playground()
 
     elif page == "Approval Centre":
 
