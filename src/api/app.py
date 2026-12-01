@@ -2,6 +2,7 @@ import sqlite3
 
 from typing import Literal
 from src.api.ai_routes import build_ai_router
+from src.api.studio_routes import router as studio_router
 
 from fastapi import (
     FastAPI,
@@ -200,3 +201,4 @@ app.include_router(
         GovernanceRequest
     )
 )
+app.include_router(studio_router)
