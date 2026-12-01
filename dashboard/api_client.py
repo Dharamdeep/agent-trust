@@ -123,3 +123,55 @@ def evaluate_ai_request(prompt):
             "prompt": prompt
         }
     )
+
+def run_autonomous_agent(objective):
+
+    return api_request(
+        "POST",
+        "/agents/run",
+        timeout=(10, 900),
+        json={
+            "objective": objective
+        }
+    )
+
+
+def run_conditional_payment(
+    invoice_id,
+    payment_authorized
+):
+
+    return api_request(
+        "POST",
+        "/payments/conditional",
+        timeout=60,
+        json={
+            "invoice_id": invoice_id,
+            "payment_authorized": payment_authorized
+        }
+    )
+
+
+def discover_mcp_tools():
+
+    return api_request(
+        "GET",
+        "/mcp/tools",
+        timeout=60
+    )
+
+
+def execute_mcp_tool(
+    tool_name,
+    arguments
+):
+
+    return api_request(
+        "POST",
+        "/mcp/execute",
+        timeout=60,
+        json={
+            "tool_name": tool_name,
+            "arguments": arguments
+        }
+    )

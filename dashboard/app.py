@@ -2,6 +2,9 @@ import pandas as pd
 import streamlit as st
 
 from dashboard.ai_playground import show_ai_playground
+from dashboard.agent_studio import show_agent_studio
+from dashboard.payment_studio import show_payment_studio
+from dashboard.mcp_studio import show_mcp_studio
 
 from dashboard.api_client import (
     APIError,
@@ -52,11 +55,14 @@ st.sidebar.caption(
 page = st.sidebar.radio(
     "Navigation",
     [
-        "Overview",
-        "Policy Playground",
-        "AI Agent Playground",
-        "Approval Centre",
-        "Audit Explorer"
+         "Overview",
+         "Policy Playground",
+         "AI Agent Playground",
+         "Autonomous Agent Studio",
+         "Governed Payment Studio",
+         "MCP Governance Studio",
+         "Approval Centre",
+         "Audit Explorer"
     ]
 )
 
@@ -657,6 +663,7 @@ def show_audit():
 # Page routing
 # -----------------------------------
 
+
 try:
 
     if page == "Overview":
@@ -670,6 +677,18 @@ try:
     elif page == "AI Agent Playground":
 
         show_ai_playground()
+
+    elif page == "Autonomous Agent Studio":
+
+        show_agent_studio()
+
+    elif page == "Governed Payment Studio":
+
+        show_payment_studio()
+
+    elif page == "MCP Governance Studio":
+
+        show_mcp_studio()
 
     elif page == "Approval Centre":
 

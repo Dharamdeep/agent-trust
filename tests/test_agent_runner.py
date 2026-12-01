@@ -133,9 +133,13 @@ def test_invoice_retrieval_and_summary(runner):
 
     assert result.status == "COMPLETED"
 
-    assert result.total_iterations == 2
+    assert result.total_iterations == 1
 
     assert result.total_tool_calls == 1
+    runner.provider.next_step.assert_called_once()
+    assert "ABC Technologies" in result.final_response
+    assert "75,000" in result.final_response
+    assert "INV-1002" not in result.final_response
 
     execution = result.iterations[0].execution
 
@@ -160,7 +164,7 @@ def test_multiple_independent_tools(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Compare two invoices"
+        "Compare invoices INV-1001 and INV-1002"
     )
 
     assert result.status == "COMPLETED"
@@ -191,7 +195,7 @@ def test_tool_result_feedback(runner):
 
     runner.run(
         "invoice_agent",
-        "Retrieve invoice INV-1001"
+        "Retrieve invoice INV-1001 and report its status"
     )
 
     assert len(histories) == 2
@@ -257,13 +261,12 @@ def test_positive_conditional_sequence(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve the second invoice if "
-        "the first invoice is unpaid"
+        "Retrieve invoice INV-1001. If it is unpaid, retrieve INV-1002."
     )
 
     assert result.status == "COMPLETED"
 
-    assert result.total_iterations == 3
+    assert result.total_iterations == 2
 
     assert result.total_tool_calls == 2
 
@@ -308,15 +311,16 @@ def test_negative_conditional_sequence(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve another invoice only "
-        "if the first is unpaid"
+        "Retrieve invoice INV-1003. If it is unpaid, retrieve INV-1002."
     )
 
     assert result.status == "COMPLETED"
 
-    assert result.total_iterations == 2
+    assert result.total_iterations == 1
 
     assert result.total_tool_calls == 1
+    runner.provider.next_step.assert_called_once()
+    assert "was not retrieved" in result.final_response
 
 
 def test_unauthorized_employee_access(runner):
@@ -345,10 +349,11 @@ def test_unknown_agent(runner):
 
     result = runner.run(
         "unknown_agent",
-        "Retrieve invoice"
+        "Retrieve invoice INV-1001"
     )
 
     assert result.status == "BLOCKED"
+    assert result.iterations[0].execution is not None or "Runtime governance" in result.final_response
 
 
 def test_payment_tool_rejected(runner):
@@ -382,7 +387,7 @@ def test_duplicate_calls_in_same_batch(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve invoice"
+        "Retrieve invoice INV-1001"
     )
 
     assert result.status == "BLOCKED"
@@ -403,7 +408,7 @@ def test_duplicate_across_iterations(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve invoice"
+        "Compare invoices INV-1001 and INV-1002"
     )
 
     assert result.status == "BLOCKED"
@@ -411,6 +416,7 @@ def test_duplicate_across_iterations(runner):
     assert result.total_iterations == 2
 
     assert result.total_tool_calls == 1
+    assert "Duplicate" in result.final_response
 
 
 def test_rejected_proposals_visible_in_trace(runner):
@@ -424,7 +430,7 @@ def test_rejected_proposals_visible_in_trace(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve invoice"
+        "Retrieve invoice INV-1001"
     )
 
     trace = result.iterations[0]
@@ -446,10 +452,11 @@ def test_missing_invoice(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve missing invoice"
+        "Retrieve invoice INV-9999"
     )
 
     assert result.status == "FAILED"
+    assert result.iterations[0].execution.failed_calls == 1
 
 
 def test_iteration_limit(runner):
@@ -462,7 +469,7 @@ def test_iteration_limit(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve invoice"
+        "Retrieve invoice INV-1001. If it is unpaid, retrieve INV-1002."
     )
 
     assert result.status == "LIMIT_REACHED"
@@ -485,7 +492,7 @@ def test_tool_call_limit(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Compare invoices"
+        "Compare invoices INV-1001 and INV-1002"
     )
 
     assert result.status == "LIMIT_REACHED"
@@ -527,10 +534,11 @@ def test_governance_failure(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve invoice"
+        "Retrieve invoice INV-1001"
     )
 
     assert result.status == "BLOCKED"
+    runner.engine.execute_tool_calls.assert_called_once()
 
 
 def test_empty_model_response(runner):
@@ -569,7 +577,7 @@ def test_unexpected_approval_required(runner):
 
     result = runner.run(
         "invoice_agent",
-        "Retrieve invoice"
+        "Retrieve invoice INV-1001"
     )
 
     assert result.status == "PENDING_APPROVAL"
@@ -676,3 +684,69 @@ def test_conversation_reset_between_runs(runner):
     assert histories[1][1]["content"] == (
         "Second objective"
     )
+
+# Regression tests for record scope and evidence-based completion.
+
+@pytest.mark.parametrize("call", [invoice_call("INV-1002"), employee_call()])
+def test_out_of_scope_call_never_reaches_engine(runner, call):
+    runner.provider.next_step.return_value = make_step([call])
+    runner.engine = Mock()
+    result = runner.run("invoice_agent", "Retrieve invoice INV-1001")
+    assert result.status == "BLOCKED"
+    assert "Intent validation failed" in result.final_response
+    assert result.total_tool_calls == 0
+    assert result.iterations[0].execution is None
+    runner.engine.execute_tool_calls.assert_not_called()
+
+
+def test_scope_drift_after_success_is_blocked(runner):
+    runner.provider.next_step.side_effect = [
+        make_step([invoice_call()]),
+        make_step([invoice_call("INV-1003")]),
+    ]
+    result = runner.run("invoice_agent", "Compare invoices INV-1001 and INV-1002")
+    assert result.status == "BLOCKED"
+    assert result.total_tool_calls == 1
+    assert result.iterations[1].execution is None
+
+
+def test_conditional_batch_rejected_before_execution(runner):
+    runner.provider.next_step.return_value = make_step([invoice_call(), invoice_call("INV-1002")])
+    runner.engine = Mock()
+    result = runner.run("invoice_agent", "Retrieve invoice INV-1001. If it is unpaid, retrieve INV-1002.")
+    assert result.status == "BLOCKED"
+    runner.engine.execute_tool_calls.assert_not_called()
+
+
+def test_false_completion_rejected(runner):
+    runner.provider.next_step.return_value = make_step(content="Invoice retrieved successfully.")
+    result = runner.run("invoice_agent", "Retrieve invoice INV-1001")
+    assert result.status == "FAILED"
+    assert result.total_tool_calls == 0
+
+
+def test_conditional_premature_completion_rejected(runner):
+    runner.provider.next_step.side_effect = [make_step([invoice_call()]), make_step(content="Done.")]
+    result = runner.run("invoice_agent", "Retrieve invoice INV-1001. If it is unpaid, retrieve INV-1002.")
+    assert result.status == "FAILED"
+    assert result.total_tool_calls == 1
+
+
+def test_incorrect_invoice_evidence_rejected(runner):
+    from src.runtime.execution_schemas import ToolExecutionResult
+    runner.provider.next_step.return_value = make_step([invoice_call()])
+    runner.engine = Mock()
+    runner.engine.execute_tool_calls.return_value = ExecutionBatchResult(
+        agent_id="invoice_agent", total_calls=1, executed_calls=1,
+        blocked_calls=0, pending_approval_calls=0, failed_calls=0,
+        results=[ToolExecutionResult(
+            agent_id="invoice_agent", tool_name="read_invoice",
+            arguments={"invoice_id": "INV-1001"}, governance_decision="ALLOW",
+            audit_id=1, status="EXECUTED", execution_performed=True,
+            output={"invoice": {"invoice_id": "INV-1002", "supplier": "Other",
+                                  "amount": 250000, "currency": "INR", "status": "UNPAID"}},
+        )],
+    )
+    result = runner.run("invoice_agent", "Retrieve invoice INV-1001")
+    assert result.status == "FAILED"
+    assert "evidence" in result.final_response.lower()
