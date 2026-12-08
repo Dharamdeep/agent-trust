@@ -1,5 +1,13 @@
 # AgentTrust
 
+
+[![Website](https://img.shields.io/badge/Website-Explore_AgentTrust-14b8a6)](https://dharamdeep.github.io/agent-trust/)
+
+**[Explore AgentTrust — Interactive Product Website](https://dharamdeep.github.io/agent-trust/)**
+
+Explore the architecture, experiment with governance simulations and understand how AgentTrust controls autonomous AI execution — directly in your browser.
+
+
 **Governance-first agentic AI — deterministic controls for probabilistic agents.**
 
 AgentTrust is a local-first reference implementation for governing AI agent actions before execution. It demonstrates policy enforcement, tool authorization, human oversight, evidence validation and auditable decision-making using simulated enterprise workflows.
