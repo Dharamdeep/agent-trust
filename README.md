@@ -245,6 +245,9 @@ Open `htmlcov/index.html` to inspect the report. GitHub Actions runs the regress
 
 Future enhancements may include enterprise identity and access management, broader intent validation, persistent run history, approval-bound resumption, remote MCP integration and multi-agent governance. They are outside the initial release scope.
 
+
 ## License
 
-See the repository's LICENSE file once the release license has been selected and added. Until then, no open-source license is implied.
+AgentTrust is released under the MIT License.
+See [LICENSE](LICENSE) for details.
+

@@ -43,7 +43,7 @@ app = FastAPI(
         "Policy enforcement, audit logging "
         "and human approval workflows."
     ),
-    version="0.6.0"
+    version="1.0.0",
 )
 
 
@@ -52,7 +52,7 @@ def root():
 
     return {
         "service": "AgentTrust",
-        "version": "0.6.0",
+        "version": "1.0.0",
         "status": "running"
     }
 

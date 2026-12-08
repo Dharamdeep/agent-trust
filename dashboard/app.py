@@ -89,7 +89,7 @@ except APIError as error:
 
     st.stop()
 
-st.sidebar.caption("AgentTrust Dashboard v0.6.0")
+st.sidebar.caption("AgentTrust Dashboard v1.0.0")
 
 st.sidebar.caption(
     "Local development prototype"
